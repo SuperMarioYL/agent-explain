@@ -72,8 +72,8 @@
         "en": "Feed your review workflow"
       },
       "body": {
-        "zh": "JSON 保留逐步投影和总量，你的审批工具决定如何使用这些信息。",
-        "en": "JSON preserves step projections and totals; your approval tool decides how to use them."
+        "zh": "JSON 保留逐步投影和总量，步骤编号按文档顺序唯一；计划为空或文件不是 UTF-8 时以退出码 2 结束，不输出空投影。",
+        "en": "JSON preserves step projections and totals with unique document-order step ids; an empty plan or a non-UTF-8 file exits 2 instead of emitting an empty projection."
       }
     }
   ],
