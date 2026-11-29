@@ -74,6 +74,8 @@ agent-explain --version
 
 The plan file is a positional argument. The `explain` subcommand was removed in v0.7.0, so the older form that prefixed the command with it now fails with a file-not-found error. JSON can feed your own approval program; this repository does not ship an executable named pre-approval-gate.
 
+Exit codes: 0 means the projection succeeded; 2 means the input was rejected (missing path, no steps parsed, or a file that is not UTF-8). An empty plan never emits an empty JSON projection, so an approval program cannot read it as a pass.
+
 ## Capabilities and integrations
 
 | Stage | Provided capability |

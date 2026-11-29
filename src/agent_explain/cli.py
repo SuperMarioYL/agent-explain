@@ -68,8 +68,27 @@ def explain(
             err=True,
         )
         raise typer.Exit(1)
-    text = plan_file.read_text(encoding="utf-8")
+    try:
+        text = plan_file.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        # A plan saved under a legacy code page (Windows-1252/latin-1) is an
+        # input error to report, not a decoder traceback to dump.
+        typer.echo(
+            f"agent-explain: cannot read {plan_file} as UTF-8 text "
+            f"({exc.reason} at byte {exc.start}).",
+            err=True,
+        )
+        raise typer.Exit(2)
     plan = parse_plan(text)
+    if not plan.steps:
+        # An empty projection must never look like a clean pass: --json is the
+        # pre-approval gate contract, so "no steps" is an input error here.
+        typer.echo(
+            f"agent-explain: no steps parsed from {plan_file} — expected step "
+            "headers (## Step 1: ...), a numbered list or blank-line paragraphs.",
+            err=True,
+        )
+        raise typer.Exit(2)
     # Resolve plan-referenced file paths against the plan file's directory, not
     # the CLI's working directory, so the "sampled" confidence basis is stable
     # regardless of where the user invokes the command from.

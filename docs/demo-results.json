@@ -1,5 +1,5 @@
 {
-  "version": "0.8.0",
+  "version": "0.9.0",
   "fixture": "Constructed three-step plan; two existing-file references and one absent path. No planned action executes.",
   "inputs": [
     {

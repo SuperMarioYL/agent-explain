@@ -325,3 +325,93 @@ def test_bare_file_path_not_rejected_by_domain_guard():
     paths = extract_file_paths(text)
     assert "auth.py" in paths
 
+
+# ---------- regression: decimal/date headers are not steps (v0.9.0) ----------
+
+
+def test_decimal_subsection_header_is_not_a_step():
+    """A decimal sub-number (``## 2.1 Design notes``) is document structure,
+    not a plan step.
+
+    Regression for fix-phantom-step-headers-from-decimal-and-date-numbers
+    (v0.9.0): _STEP_HEADER_RE accepted any digit run before a separator, so
+    "2.1" parsed as step 2 titled "1 Design notes" (reproduced live:
+    ids [2026, 1, 2] on the v0.8.0 CLI for a plan holding a date header and a
+    decimal sub-number).
+    """
+    plan = parse_plan(
+        "## 1. Read the auth module\n"
+        "Read `src/auth.py`.\n"
+        "\n"
+        "## 2.1 Design notes\n"
+        "Nested numbering prose mentioning config.py.\n"
+    )
+    assert [s.id for s in plan.steps] == [1]
+    assert plan.steps[0].file_paths == ["src/auth.py"]
+
+
+def test_date_header_is_not_a_step():
+    """A date written as a markdown header (``## 2026-07-17 Plan kickoff``)
+    must not become step 2026 — nor contribute its prose to any step."""
+    plan = parse_plan(
+        "## 2026-07-17 Plan kickoff\n"
+        "Do the kickoff work in config.py.\n"
+        "\n"
+        "## Step 1: Read the auth module\n"
+        "Read `src/auth.py`.\n"
+    )
+    assert [s.id for s in plan.steps] == [1]
+    assert plan.steps[0].file_paths == ["src/auth.py"]
+
+
+def test_every_documented_header_separator_still_parses():
+    """Tightening the header pattern must not lose a documented form."""
+    plan = parse_plan(
+        "## Step 1: Read\n"
+        "Read it.\n"
+        "\n"
+        "## Step 2 - Create\n"
+        "Create it.\n"
+        "\n"
+        "### 3. Edit\n"
+        "Edit it.\n"
+        "\n"
+        "## 4)\n"
+        "Run it.\n"
+    )
+    assert [s.id for s in plan.steps] == [1, 2, 3, 4]
+
+
+# ---------- regression: step ids unique when numbering restarts (v0.9.0) ----------
+
+
+def test_step_ids_are_unique_when_numbering_restarts():
+    """A plan that restarts its step numbering per phase must still yield one
+    unique id per step.
+
+    Regression for fix-duplicate-step-ids-on-restarted-numbering (v0.9.0):
+    ids came from the number written in the document, so this shape produced
+    [1, 2, 1, 2] and a --json consumer keyed by step_id silently collapsed
+    four steps into two.
+    """
+    plan = parse_plan(
+        "## Phase A\n"
+        "\n"
+        "### Step 1: create src/app.py\n"
+        "Create it.\n"
+        "\n"
+        "### Step 2: delete old.py\n"
+        "Delete it.\n"
+        "\n"
+        "## Phase B\n"
+        "\n"
+        "### Step 1: create docs/guide.md\n"
+        "Create it.\n"
+        "\n"
+        "### Step 2: delete legacy/config.md\n"
+        "Delete it.\n"
+    )
+    ids = [s.id for s in plan.steps]
+    assert ids == [1, 2, 3, 4]
+    assert len(set(ids)) == len(ids)
+

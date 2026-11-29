@@ -1,9 +1,9 @@
 """Rule-based risk classification for plan steps (no LLM call in v0.1).
 
-Deterministic rules:
-  delete / move / overwrite file = high
-  shell-exec / network / create / write / edit = medium
-  read-only / search / inspect = low
+Deterministic rules, checked in order:
+  high   — delete / move / overwrite, disk format, dangerous git
+  medium — shell-exec / network / create / write / edit / install
+  low    — every step with neither (read-only / search / inspect land here)
 
 The most dangerous verb in a step wins — a step that both reads and
 deletes is classified as "high".
@@ -50,15 +50,6 @@ _MEDIUM_PATTERNS: list[re.Pattern[str]] = [
     ]
 ]
 
-# --- Low-risk patterns (read-only / non-mutating) ---
-_LOW_PATTERNS: list[re.Pattern[str]] = [
-    re.compile(p, re.IGNORECASE)
-    for p in [
-        r"\b(?:read|view|cat|grep|find|search|list|show|inspect|analyze|check|test|lint|type|ls|head|tail)\b",
-        r"\bgit\s+(?:status|log|diff|show|branch)\b",
-    ]
-]
-
 
 def classify_risk(step_text: str) -> RiskClass:
     """Classify a step's risk level using deterministic keyword rules.
@@ -76,8 +67,8 @@ def classify_risk(step_text: str) -> RiskClass:
         if pattern.search(text_lower):
             return "medium"
 
-    # Low-risk patterns are informational — a step with only read verbs
-    # and no mutating verbs is low. Otherwise default to low as well.
+    # Anything with no high/medium verb is low, so a read-only step needs no
+    # rule of its own.
     return "low"
 
 

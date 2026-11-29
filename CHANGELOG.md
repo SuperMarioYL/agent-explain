@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-30
+
+### Fixed
+- **fix-phantom-step-headers-from-decimal-and-date-numbers** —
+  `src/agent_explain/parser.py:39-42` accepted any digit run before a
+  separator as a step number, so a decimal sub-number (`## 2.1 Design
+  notes`) parsed as step 2 titled "1 Design notes" and a date header
+  (`## 2026-07-17 Plan kickoff`) parsed as step 2026 — reproduced on the
+  shipped v0.8.0 CLI as ids `[2026, 1, 2]`. The separator must now terminate
+  the number token, so both shapes stay document structure while
+  `## Step 1: ...`, `## 1. ...` and `## Step 2 - ...` keep parsing.
+- **fix-duplicate-step-ids-on-restarted-numbering** — step ids were taken
+  from the number written in the plan, so a plan that restarts numbering per
+  phase emitted `[1, 2, 1, 2]` (reproduced on v0.8.0). `--json` is the
+  pre-approval gate contract, and a consumer keyed by `step_id` silently
+  collapsed four steps into two. Ids are now positional in document order in
+  both the header and numbered-list parsers, matching the paragraph fallback.
+- **fix-empty-plan-exits-zero-vacuously** — an empty plan printed
+  `{"steps": []}` with `confidence_note` "No steps parsed from the plan." and
+  exited 0 (reproduced on v0.8.0), which a gate reads as "nothing to review".
+  The CLI now reports "no steps parsed" on stderr and exits 2 without
+  rendering a projection. `project()` keeps its documented empty-plan return
+  value for library callers.
+- **fix-non-utf8-plan-traceback** — a plan saved as Windows-1252/latin-1
+  raised `UnicodeDecodeError` through typer and printed a full traceback,
+  exit 1 (reproduced on v0.8.0). The CLI now reports a one-line "cannot read
+  <path> as UTF-8 text" error and exits 2.
+- **remove-dead-low-risk-pattern-table** — `src/agent_explain/risk_rules.py`
+  compiled a `_LOW_PATTERNS` table that `classify_risk` never read
+  (`grep -rn "_LOW_PATTERNS" src tests` hit only the definition) while the
+  module docstring advertised a third rule tier. The table is gone and the
+  docstring now states the real contract: high, then medium, everything else
+  low.
+
+[0.9.0]: https://github.com/SuperMarioYL/agent-explain/releases/tag/v0.9.0
+
 ## [0.8.0] - 2026-10-25
 
 ### Fixed
@@ -115,7 +151,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rule-based `risk_rules` (delete/move file = high; shell-exec / network = medium-high; read-only = low) — no LLM call in v0.1.
 - Ranges + confidence basis on every projection (never a point estimate) as the direct mitigation for the hardest technical falsifier ("estimates can't beat eyeballing").
 
-[Unreleased]: https://github.com/SuperMarioYL/agent-explain/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/SuperMarioYL/agent-explain/compare/v0.9.0...HEAD
 [0.5.0]: https://github.com/SuperMarioYL/agent-explain/releases/tag/v0.5.0
 [0.4.0]: https://github.com/SuperMarioYL/agent-explain/releases/tag/v0.4.0
 [0.3.0]: https://github.com/SuperMarioYL/agent-explain/releases/tag/v0.3.0

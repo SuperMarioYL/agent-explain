@@ -36,8 +36,13 @@ _TOOL_VERB_RE = re.compile(
 
 # --- Step header patterns ---
 # Matches: "## Step 1: ...", "## 1. ...", "### Step 2 — ...", etc.
+# The separator must terminate the number token (whitespace or end of line
+# after it). Otherwise any digit run before a separator is read as a step
+# number, so a decimal sub-number ("## 2.1 Design notes") became step 2
+# titled "1 Design notes" and a date header ("## 2026-07-17 Plan kickoff")
+# became step 2026.
 _STEP_HEADER_RE = re.compile(
-    r"^(#{1,6})\s*(?:step\s*)?(\d+)\s*[:.)\-—–]\s*(.*)$",
+    r"^(#{1,6})\s*(?:step\s*)?(\d+)\s*[:.)\-—–](?=\s|$)\s*(.*)$",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -206,7 +211,6 @@ def _parse_by_headers(text: str) -> list[Step]:
 
     steps: list[Step] = []
     for i, match in enumerate(matches):
-        step_num = int(match.group(2))
         start = match.end()
         # Bound the body at the next step header OR the next *any* markdown
         # header line, whichever comes first — so non-step sections (## Notes,
@@ -222,7 +226,11 @@ def _parse_by_headers(text: str) -> list[Step]:
         # Combine header title + body as the step's raw text.
         title = match.group(3).strip()
         raw_text = f"{title}\n{body}" if body else title
-        steps.append(_build_step(step_num, raw_text))
+        # The id is the step's position in document order, not the number
+        # written in the header: a plan that restarts numbering per phase
+        # ("## Phase B / ### Step 1") otherwise emits duplicate ids, and a
+        # duplicate key collapses steps in the --json pre-approval contract.
+        steps.append(_build_step(i + 1, raw_text))
 
     return steps
 
@@ -235,7 +243,6 @@ def _parse_by_numbered_list(text: str) -> list[Step]:
 
     steps: list[Step] = []
     for i, match in enumerate(matches):
-        step_num = int(match.group(1))
         start = match.end()
         # Bound the body at the next numbered item OR the next *any* markdown
         # header line, whichever comes first — so trailing non-step sections
@@ -247,7 +254,8 @@ def _parse_by_numbered_list(text: str) -> list[Step]:
         body = text[start:end].strip()
         line = match.group(2).strip()
         raw_text = f"{line}\n{body}" if body else line
-        steps.append(_build_step(step_num, raw_text))
+        # Positional id, for the same uniqueness reason as _parse_by_headers.
+        steps.append(_build_step(i + 1, raw_text))
 
     return steps
 
